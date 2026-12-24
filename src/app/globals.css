@@ -1,0 +1,73 @@
+@import "tailwindcss";
+
+@theme inline {
+  --font-sans: "Roboto", ui-sans-serif, system-ui, sans-serif;
+  --font-display: "Poppins", ui-sans-serif, system-ui, sans-serif;
+  --font-mono: "JetBrains Mono", ui-monospace, monospace;
+
+  --color-uchi-cobalt: #18469E;
+  --color-uchi-cobalt-hover: #12367C;
+  --color-uchi-tint: #E6EFFE;
+  --color-uchi-periwinkle: #BACFFC;
+  --color-uchi-canvas: #F9FAFB;
+  --color-uchi-ink: #192434;
+  --color-uchi-slate: #414D5D;
+  --color-uchi-muted: #5B6676;
+  --color-uchi-border: #DCDFE5;
+  --color-uchi-crimson: #EA1C24;
+  --color-uchi-crimson-dark: #D91B23;
+  --color-uchi-crimson-blush: #FEECEE;
+}
+
+@layer base {
+  body {
+    background-color: #F9FAFB;
+    color: #192434;
+    font-family: var(--font-sans);
+    -webkit-font-smoothing: antialiased;
+  }
+
+  h1, h2, h3, h4, .font-display {
+    font-family: var(--font-display);
+  }
+}
+
+.tabular-nums {
+  font-variant-numeric: tabular-nums;
+}
+
+/* Thermal Receipt Print Isolation */
+@media print {
+  body * {
+    visibility: hidden !important;
+  }
+
+  #thermal-receipt-sheet,
+  #thermal-receipt-sheet * {
+    visibility: visible !important;
+  }
+
+  #thermal-receipt-sheet {
+    position: fixed !important;
+    inset: 0 auto auto 0 !important;
+    width: 80mm !important;
+    max-width: 80mm !important;
+    margin: 0 !important;
+    padding: 4mm !important;
+    background: #FFFFFF !important;
+    color: #192434 !important;
+    box-shadow: none !important;
+    border: none !important;
+  }
+
+  .no-print {
+    display: none !important;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after {
+    transition-duration: 0.01ms !important;
+    animation-duration: 0.01ms !important;
+  }
+}

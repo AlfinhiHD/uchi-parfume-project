@@ -1,0 +1,234 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+enum UserRole {
+  ADMIN
+  KARYAWAN
+}
+
+enum ProductType {
+  LITER
+  BOTOL
+}
+
+enum StockLocationType {
+  WAREHOUSE
+  BRANCH
+}
+
+enum NotificationStatus {
+  PERLU_RESTOK
+  SELESAI
+}
+
+model User {
+  id           String       @id @default(uuid()) @db.Uuid
+  name         String
+  email        String       @unique
+  passwordHash String       @map("password_hash")
+  role         UserRole
+  avatarUrl    String?      @map("avatar_url")
+  createdAt    DateTime     @default(now()) @map("created_at")
+  updatedAt    DateTime     @updatedAt @map("updated_at")
+  deletedAt    DateTime?    @map("deleted_at")
+
+  branches     UserBranch[]
+  transactions Transaction[]
+  restockLogs  RestockLog[]
+
+  @@map("users")
+}
+
+model Branch {
+  id        String   @id @default(uuid()) @db.Uuid
+  name      String
+  address   String
+  imageUrl  String?  @map("image_url")
+  createdAt DateTime @default(now()) @map("created_at")
+  updatedAt DateTime @updatedAt @map("updated_at")
+
+  staff              UserBranch[]
+  stocks             BranchStock[]
+  transactions       Transaction[]
+  restockLogs        RestockLog[]
+  stockNotifications StockNotification[]
+
+  @@map("branches")
+}
+
+model UserBranch {
+  userId     String   @map("user_id") @db.Uuid
+  branchId   String   @map("branch_id") @db.Uuid
+  assignedAt DateTime @default(now()) @map("assigned_at")
+
+  user   User   @relation(fields: [userId], references: [id], onDelete: Cascade)
+  branch Branch @relation(fields: [branchId], references: [id], onDelete: Cascade)
+
+  @@id([userId, branchId])
+  @@map("user_branches")
+}
+
+model Product {
+  id                String      @id @default(uuid()) @db.Uuid
+  name              String
+  type              ProductType
+  imageUrl          String?     @map("image_url")
+  bottleUnitLabel   String?     @map("bottle_unit_label")
+  sellUnitMl        Int         @default(100) @map("sell_unit_ml")
+  buyPrice          Int         @default(0) @map("buy_price")
+  sellPrice         Int         @map("sell_price")
+  minStockWarehouse Int         @default(500) @map("min_stock_warehouse")
+  minStockBranch    Int         @default(500) @map("min_stock_branch")
+  createdAt         DateTime    @default(now()) @map("created_at")
+  updatedAt         DateTime    @updatedAt @map("updated_at")
+  deletedAt         DateTime?   @map("deleted_at")
+
+  warehouseStock     WarehouseStock?
+  branchStocks       BranchStock[]
+  transactionItems   TransactionItem[]
+  restockItems       RestockItem[]
+  stockNotifications StockNotification[]
+
+  @@map("products")
+}
+
+model WarehouseStock {
+  productId  String   @id @map("product_id") @db.Uuid
+  qty100ml   Int      @default(0) @map("qty_100ml")
+  qty200ml   Int      @default(0) @map("qty_200ml")
+  qty250ml   Int      @default(0) @map("qty_250ml")
+  manualMl   Int      @default(0) @map("manual_ml")
+  totalStock Int      @default(0) @map("total_stock")
+  updatedAt  DateTime @updatedAt @map("updated_at")
+
+  product Product @relation(fields: [productId], references: [id], onDelete: Cascade)
+
+  @@map("warehouse_stocks")
+}
+
+model BranchStock {
+  id         String   @id @default(uuid()) @db.Uuid
+  branchId   String   @map("branch_id") @db.Uuid
+  productId  String   @map("product_id") @db.Uuid
+  qty100ml   Int      @default(0) @map("qty_100ml")
+  qty200ml   Int      @default(0) @map("qty_200ml")
+  qty250ml   Int      @default(0) @map("qty_250ml")
+  manualMl   Int      @default(0) @map("manual_ml")
+  totalStock Int      @default(0) @map("total_stock")
+  minStock   Int      @default(500) @map("min_stock")
+  updatedAt  DateTime @updatedAt @map("updated_at")
+
+  branch  Branch  @relation(fields: [branchId], references: [id], onDelete: Cascade)
+  product Product @relation(fields: [productId], references: [id], onDelete: Cascade)
+
+  @@unique([branchId, productId])
+  @@map("branch_stocks")
+}
+
+model DailyOrderSequence {
+  dateKey String @id @map("date_key")
+  lastSeq Int    @default(0) @map("last_seq")
+
+  @@map("daily_order_sequences")
+}
+
+model Transaction {
+  id                 String   @id @default(uuid()) @db.Uuid
+  orderCode          String   @unique @map("order_code")
+  branchId           String   @map("branch_id") @db.Uuid
+  cashierId          String   @map("cashier_id") @db.Uuid
+  cashierDisplayName String   @map("cashier_display_name")
+  totalItems         Int      @map("total_items")
+  subtotal           Int
+  discountAmount     Int      @default(0) @map("discount_amount")
+  taxAmount          Int      @default(0) @map("tax_amount")
+  totalAmount        Int      @map("total_amount")
+  createdAt          DateTime @default(now()) @map("created_at")
+
+  branch  Branch            @relation(fields: [branchId], references: [id])
+  cashier User              @relation(fields: [cashierId], references: [id])
+  items   TransactionItem[]
+
+  @@index([branchId, createdAt(sort: Desc)])
+  @@index([createdAt(sort: Desc)])
+  @@map("transactions")
+}
+
+model TransactionItem {
+  id                  String      @id @default(uuid()) @db.Uuid
+  transactionId       String      @map("transaction_id") @db.Uuid
+  productId           String      @map("product_id") @db.Uuid
+  productNameSnapshot String      @map("product_name_snapshot")
+  productTypeSnapshot ProductType @map("product_type_snapshot")
+  unitSizeSnapshot    Int         @default(100) @map("unit_size_snapshot")
+  quantity            Int
+  unitPrice           Int         @map("unit_price")
+  lineTotal           Int         @map("line_total")
+
+  transaction Transaction @relation(fields: [transactionId], references: [id], onDelete: Cascade)
+  product     Product     @relation(fields: [productId], references: [id])
+
+  @@map("transaction_items")
+}
+
+model RestockLog {
+  id              String            @id @default(uuid()) @db.Uuid
+  restockCode     String            @unique @map("restock_code")
+  targetType      StockLocationType @map("target_type")
+  branchId        String?           @map("branch_id") @db.Uuid
+  adminId         String            @map("admin_id") @db.Uuid
+  totalStockAdded Int               @map("total_stock_added")
+  note            String?
+  createdAt       DateTime          @default(now()) @map("created_at")
+
+  branch Branch?       @relation(fields: [branchId], references: [id])
+  admin  User          @relation(fields: [adminId], references: [id])
+  items  RestockItem[]
+
+  @@index([createdAt(sort: Desc)])
+  @@map("restock_logs")
+}
+
+model RestockItem {
+  id                  String      @id @default(uuid()) @db.Uuid
+  restockLogId        String      @map("restock_log_id") @db.Uuid
+  productId           String      @map("product_id") @db.Uuid
+  productNameSnapshot String      @map("product_name_snapshot")
+  productTypeSnapshot ProductType @map("product_type_snapshot")
+  delta100ml          Int         @default(0) @map("delta_100ml")
+  delta200ml          Int         @default(0) @map("delta_200ml")
+  delta250ml          Int         @default(0) @map("delta_250ml")
+  deltaManualMl       Int         @default(0) @map("delta_manual_ml")
+  deltaTotal          Int         @map("delta_total")
+
+  restockLog RestockLog @relation(fields: [restockLogId], references: [id], onDelete: Cascade)
+  product    Product    @relation(fields: [productId], references: [id])
+
+  @@map("restock_items")
+}
+
+model StockNotification {
+  id                   String             @id @default(uuid()) @db.Uuid
+  productId            String             @map("product_id") @db.Uuid
+  locationType         StockLocationType  @map("location_type")
+  branchId             String?            @map("branch_id") @db.Uuid
+  minStockThreshold    Int                @map("min_stock_threshold")
+  currentStockSnapshot Int                @map("current_stock_snapshot")
+  status               NotificationStatus @default(PERLU_RESTOK)
+  isRead               Boolean            @default(false) @map("is_read")
+  triggeredAt          DateTime           @default(now()) @map("triggered_at")
+  resolvedAt           DateTime?          @map("resolved_at")
+
+  product Product @relation(fields: [productId], references: [id], onDelete: Cascade)
+  branch  Branch? @relation(fields: [branchId], references: [id], onDelete: Cascade)
+
+  @@index([status, triggeredAt(sort: Desc)])
+  @@index([productId, locationType, branchId, status])
+  @@map("stock_notifications")
+}
